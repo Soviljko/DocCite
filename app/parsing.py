@@ -42,6 +42,7 @@ def convert_docx_to_pdf(path: Path) -> Path:
             ],
             capture_output=True,
             timeout=120,
+            check=False,
         )
 
     pdf_path = path.with_suffix(".pdf")
