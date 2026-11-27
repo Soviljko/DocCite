@@ -16,7 +16,7 @@ def clean_block(text: str) -> str:
 
 def parse_pdf(path: Path) -> list[str]:
     pages = []
-    with pymupdf.open(path) as doc:
+    with pymupdf.open(stream=path.read_bytes()) as doc:
         for page in doc:
             blocks = page.get_text("blocks", flags=pymupdf.TEXT_MEDIABOX_CLIP)
             paragraphs = [clean_block(block[4]) for block in blocks]
