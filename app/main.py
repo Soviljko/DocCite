@@ -50,7 +50,7 @@ def process_file(file: UploadFile) -> dict:
     extension = Path(file.filename).suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(400, f"{file.filename}: only PDF and DOCX are supported.")
-    content = file.file.read()
+    content = file.file.read(MAX_FILE_SIZE + 1)
     if len(content) > MAX_FILE_SIZE:
         raise HTTPException(400, f"{file.filename}: the file is larger than 20 MB.")
 

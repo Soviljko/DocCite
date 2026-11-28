@@ -2,9 +2,39 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DocCite</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>DocCite</h1>
+  <header>
+    <h1>DocCite</h1>
+    <p>Ask questions about your documents and get answers with exact citations.</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Documents</h2>
+      <label class="upload">
+        <input type="file" id="file-input" accept=".pdf,.docx" multiple>
+        <span>Upload PDF or DOCX</span>
+      </label>
+      <ul id="upload-status" class="status"></ul>
+      <ul id="document-list" class="documents"></ul>
+    </section>
+
+    <section class="panel">
+      <h2>Ask</h2>
+      <div id="messages" class="messages">
+        <p class="hint">Upload documents, then ask a question. Every answer shows the page and the exact text it comes from.</p>
+      </div>
+      <form id="ask-form" class="ask">
+        <input type="text" id="question" placeholder="Ask a question about your documents" autocomplete="off" maxlength="2000">
+        <button type="submit">Ask</button>
+      </form>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
 </body>
 </html>

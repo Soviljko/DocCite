@@ -1,5 +1,6 @@
 import json
 import re
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -34,6 +35,7 @@ class DocumentIndex:
         self.documents: dict[str, dict] = {}
         self.chunks: list[dict] = []
         self.embeddings = np.empty((0, 0), dtype=np.float32)
+        self.lock = threading.Lock()
 
         self.files_dir.mkdir(parents=True, exist_ok=True)
         if self.store_path.exists():
@@ -66,43 +68,50 @@ class DocumentIndex:
     def add_document(self, document: dict, chunks: list[dict]) -> None:
         vectors = embed([chunk["text"] for chunk in chunks])
 
-        self.documents[document["doc_id"]] = document
-        self.chunks.extend(chunks)
-        if len(self.embeddings):
-            self.embeddings = np.vstack([self.embeddings, vectors])
-        else:
-            self.embeddings = vectors
-        self.build_keyword_index()
-        self.save()
+        with self.lock:
+            self.documents[document["doc_id"]] = document
+            self.chunks.extend(chunks)
+            if len(self.embeddings):
+                self.embeddings = np.vstack([self.embeddings, vectors])
+            else:
+                self.embeddings = vectors
+            self.build_keyword_index()
+            self.save()
 
     def remove_document(self, doc_id: str) -> None:
-        keep = [i for i, chunk in enumerate(self.chunks) if chunk["doc_id"] != doc_id]
-
-        del self.documents[doc_id]
-        self.chunks = [self.chunks[i] for i in keep]
-        self.embeddings = self.embeddings[keep]
-        self.build_keyword_index()
-        self.delete_files(doc_id)
-        self.save()
+        with self.lock:
+            keep = [
+                i for i, chunk in enumerate(self.chunks) if chunk["doc_id"] != doc_id
+            ]
+            del self.documents[doc_id]
+            self.chunks = [self.chunks[i] for i in keep]
+            self.embeddings = self.embeddings[keep]
+            self.build_keyword_index()
+            self.delete_files(doc_id)
+            self.save()
 
     def search(self, question: str, limit: int = 8) -> list[dict]:
         if not self.chunks:
             return []
 
         question_vector = embed([question])[0]
-        vector_scores = self.embeddings @ question_vector
-        vector_ranking = np.argsort(-vector_scores)[:CANDIDATES]
 
-        keyword_scores = self.bm25.get_scores(tokenize(question))
-        keyword_ranking = [
-            i for i in np.argsort(-keyword_scores)[:CANDIDATES] if keyword_scores[i] > 0
-        ]
+        with self.lock:
+            vector_scores = self.embeddings @ question_vector
+            vector_ranking = np.argsort(-vector_scores)[:CANDIDATES]
 
-        fused_scores: dict[int, float] = {}
-        for ranking in (vector_ranking, keyword_ranking):
-            for rank, i in enumerate(ranking):
-                score = 1 / (RRF_K + rank + 1)
-                fused_scores[int(i)] = fused_scores.get(int(i), 0) + score
+            keyword_scores = self.bm25.get_scores(tokenize(question))
+            keyword_ranking = [
+                i
+                for i in np.argsort(-keyword_scores)[:CANDIDATES]
+                if keyword_scores[i] > 0
+            ]
 
-        best = sorted(fused_scores, key=fused_scores.get, reverse=True)[:limit]
-        return [self.chunks[i] for i in best]
+            fused_scores: dict[int, float] = {}
+            for ranking in (vector_ranking, keyword_ranking):
+                for rank, i in enumerate(ranking):
+                    score = 1 / (RRF_K + rank + 1)
+                    fused_scores[int(i)] = fused_scores.get(int(i), 0) + score
+
+            best = sorted(fused_scores, key=fused_scores.get, reverse=True)[:limit]
+            return [self.chunks[i] for i in best]
