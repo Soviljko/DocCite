@@ -48,5 +48,5 @@ def test_question_outside_documents_returns_no_citations(monkeypatch):
 
     result = answer.answer_question("Who won the World Cup?", FakeIndex())
 
-    assert result == {"answer": "The documents do not say.", "citations": []}
+    assert result == {"answer": answer.NOT_FOUND, "citations": []}
     assert calls == [False]

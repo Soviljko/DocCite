@@ -11,8 +11,11 @@ SYSTEM_PROMPT = """You answer questions using only the numbered sources you are 
 
 Rules:
 - Use only information from the sources. Do not use outside knowledge.
-- If the sources do not contain the answer, set "answerable" to false, say that \
-the documents do not contain the answer, and return an empty list of citations.
+- If the sources contain nothing that answers the question, set "answerable" to \
+false and return an empty list of citations.
+- If the sources answer only part of the question, set "answerable" to true, \
+answer that part with citations, and end the answer with one sentence that names \
+every part of the question the documents do not cover.
 - Support every claim in the answer with at least one citation.
 - A citation has "source" (the source label, for example "S2") and "quote".
 - The quote must be copied word for word from that one source: one or two \
@@ -66,7 +69,7 @@ def answer_question(question: str, index: DocumentIndex) -> dict:
     for strict in (False, True):
         result = ask_llm(question, sources, strict)
         if result.get("answerable") is False:
-            return {"answer": result.get("answer") or NOT_FOUND, "citations": []}
+            return {"answer": NOT_FOUND, "citations": []}
 
         citations = verify_citations(
             result.get("citations") or [], sources, index.documents
