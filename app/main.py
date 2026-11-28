@@ -5,7 +5,9 @@ from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from openai import OpenAIError
+from pydantic import BaseModel, Field
 
+from app.answer import answer_question
 from app.chunking import chunk_pages
 from app.config import DATA_DIR, STATIC_DIR
 from app.index import DocumentIndex
@@ -17,6 +19,10 @@ OPENAI_ERROR = "The OpenAI API is not available. Check the API key and try again
 
 app = FastAPI(title="DocCite")
 index = DocumentIndex(DATA_DIR)
+
+
+class AskRequest(BaseModel):
+    question: str = Field(max_length=2000)
 
 
 def summarize(document: dict) -> dict:
@@ -100,6 +106,20 @@ def get_document_file(doc_id: str):
         raise HTTPException(404, "This document has no PDF version.")
 
     return FileResponse(pdf_path, media_type="application/pdf")
+
+
+@app.post("/api/ask")
+def ask(request: AskRequest):
+    question = request.question.strip()
+    if not question:
+        raise HTTPException(400, "Please enter a question.")
+    if not index.chunks:
+        raise HTTPException(400, "Upload a document before asking a question.")
+
+    try:
+        return answer_question(question, index)
+    except OpenAIError as error:
+        raise HTTPException(502, OPENAI_ERROR) from error
 
 
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

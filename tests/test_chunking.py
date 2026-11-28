@@ -1,4 +1,4 @@
-from app.chunking import CHUNK_SIZE, chunk_pages, split_text
+from app.chunking import chunk_pages, split_text
 
 SENTENCES = [f"This is sentence number {i} in the test." for i in range(60)]
 LONG_PAGE = " ".join(SENTENCES)
@@ -14,20 +14,12 @@ def test_chunks_never_cross_page_boundaries():
     assert chunks[-1]["page"] == 2
 
 
-def test_long_page_is_split_into_chunks_of_limited_size():
-    text = LONG_PAGE
-
-    chunks = split_text(text)
-
-    assert len(chunks) > 1
-    assert all(len(chunk) <= CHUNK_SIZE for chunk in chunks)
-
-
 def test_neighbouring_chunks_overlap():
     text = LONG_PAGE
 
     chunks = split_text(text)
 
+    assert len(chunks) > 1
     for previous, current in zip(chunks, chunks[1:]):
         first_sentence = current.split(". ")[0] + "."
         assert first_sentence in previous

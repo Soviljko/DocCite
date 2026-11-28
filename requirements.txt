@@ -8,3 +8,4 @@ pytest==9.2.0
 numpy==2.5.5
 openai==3.60.0
 rank-bm25==0.2.2
+rapidfuzz==3.14.6
