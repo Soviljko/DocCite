@@ -4,6 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from openai import OpenAIError
 
 from app.chunking import chunk_pages
 from app.config import DATA_DIR, STATIC_DIR
@@ -12,6 +13,7 @@ from app.parsing import parse_document
 
 ALLOWED_EXTENSIONS = {".pdf", ".docx"}
 MAX_FILE_SIZE = 20 * 1024 * 1024
+OPENAI_ERROR = "The OpenAI API is not available. Check the API key and try again."
 
 app = FastAPI(title="DocCite")
 index = DocumentIndex(DATA_DIR)
@@ -58,7 +60,11 @@ def process_file(file: UploadFile) -> dict:
         "has_page_numbers": has_page_numbers,
         "chunk_count": len(chunks),
     }
-    index.add_document(document, chunks)
+    try:
+        index.add_document(document, chunks)
+    except OpenAIError as error:
+        index.delete_files(doc_id)
+        raise HTTPException(502, f"{file.filename}: {OPENAI_ERROR}") from error
 
     return summarize(document)
 
